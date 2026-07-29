@@ -12,6 +12,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { ATTRIBUTIONS, MAX_ORIGINS, ORIGIN_COLORS } from '../config';
 import { canAddOrigin, moveOrigin, useAppStore } from '../store/useAppStore';
 import { baseStyle } from './basemap';
+import { registerMapLibreWorker } from './workerUrl';
 import {
   LAYERS,
   initLayers,
@@ -40,6 +41,8 @@ export function MapView() {
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
+    registerMapLibreWorker();
+
     const { view } = useAppStore.getState();
     const map = new MapLibreMap({
       container: containerRef.current,
@@ -53,6 +56,11 @@ export function MapView() {
     });
     mapRef.current = map;
 
+    // 開発時にコンソールからレイヤー状態を覗けるようにする（本番ビルドには残らない）
+    if (import.meta.env.DEV) {
+      (window as unknown as { __map?: MapLibreMap }).__map = map;
+    }
+
     map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
     map.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left');
     // NFR-9: 出典表記を常時表示
@@ -64,14 +72,31 @@ export function MapView() {
       'bottom-right'
     );
 
-    map.on('load', () => {
+    /**
+     * NFR-8: レイヤーの生成を `load` に紐づけない。
+     * `load` は「スタイル＋全ソースの読み込み完了」を待つため、ベースマップの
+     * タイル配信が遅い・落ちていると発火せず、条件レイヤーまで一切描画されなくなる。
+     * `style.load` はスタイル定義の解決だけを待つので、タイルが来なくても
+     * 等時線・バッファ・積集合は描ける。
+     */
+    const setup = () => {
+      if (readyRef.current) return;
       initLayers(map);
       readyRef.current = true;
+      // 復元した表示位置を先に反映する。順序を逆にすると publishBounds が
+      // 地図の初期位置でストアを上書きし、共有URLのズーム/中心が失われる。
+      applyView(map, useAppStore.getState().view, false);
       syncAll(map);
       publishBounds(map);
-    });
+    };
 
-    map.on('moveend', () => publishBounds(map));
+    map.once('style.load', setup);
+
+    // 表示位置をストアへ返すのはユーザー操作の結果だけにする
+    map.on('moveend', () => {
+      publishBounds(map);
+      publishView(map);
+    });
 
     // FR-2.1: 地図クリックで起点を指定する
     map.on('click', (event: MapMouseEvent) => {
@@ -141,15 +166,10 @@ export function MapView() {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !hydrated) return;
-    if (readyRef.current) {
-      syncAll(map);
-      applyView(map, useAppStore.getState().view);
-    } else {
-      map.once('load', () => {
-        syncAll(map);
-        applyView(map, useAppStore.getState().view);
-      });
-    }
+    // style.load 前なら setup 側が復元済みの view ごと反映するので何もしなくてよい
+    if (!readyRef.current) return;
+    applyView(map, useAppStore.getState().view, false);
+    syncAll(map);
   }, [hydrated]);
 
   return (
@@ -182,25 +202,35 @@ export function MapView() {
 /** 地図の表示範囲をストアへ流す（POI / 地価の取得範囲になる） */
 function publishBounds(map: MapLibreMap): void {
   const bounds = map.getBounds();
-  const center = map.getCenter();
-  const store = useAppStore.getState();
-  store.setMapBounds({
+  useAppStore.getState().setMapBounds({
     south: bounds.getSouth(),
     west: bounds.getWest(),
     north: bounds.getNorth(),
     east: bounds.getEast(),
   });
-  store.setView({ lat: center.lat, lng: center.lng, zoom: map.getZoom() });
+}
+
+/** 中心・ズームをストアへ流す（共有 URL・LocalStorage に載る条件） */
+function publishView(map: MapLibreMap): void {
+  const center = map.getCenter();
+  useAppStore.getState().setView({ lat: center.lat, lng: center.lng, zoom: map.getZoom() });
 }
 
 /** ストアの view を地図へ反映する（共有 URL からの復元・検索結果への移動） */
-function applyView(map: MapLibreMap, view: { lat: number; lng: number; zoom: number }): void {
+function applyView(
+  map: MapLibreMap,
+  view: { lat: number; lng: number; zoom: number },
+  animate = true
+): void {
   const center = map.getCenter();
   const sameCenter =
     Math.abs(center.lat - view.lat) < 1e-6 && Math.abs(center.lng - view.lng) < 1e-6;
   const sameZoom = Math.abs(map.getZoom() - view.zoom) < 1e-3;
   if (sameCenter && sameZoom) return;
-  map.easeTo({ center: [view.lng, view.lat], zoom: view.zoom, duration: 500 });
+
+  const target = { center: [view.lng, view.lat] as [number, number], zoom: view.zoom };
+  if (animate) map.easeTo({ ...target, duration: 500 });
+  else map.jumpTo(target);
 }
 
 /** FR-2.1: 起点マーカー。ドラッグで付け替えできる */

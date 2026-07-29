@@ -6,6 +6,8 @@ import tailwindcss from '@tailwindcss/vite';
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // MapLibre はワーカーを module worker として起動するので ESM で出力する
+  worker: { format: 'es' },
   build: {
     rollupOptions: {
       output: {

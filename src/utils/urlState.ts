@@ -56,8 +56,10 @@ export function encodeConditions(c: Conditions): string {
     );
   }
   params.set('m', c.travelMode);
-  if (c.bands.length > 0) params.set('b', [...c.bands].sort((a, b) => a - b).join('-'));
-  if (c.activeCategories.length > 0) params.set('c', c.activeCategories.join('-'));
+  // 空でも必ず出力する。省略すると復元側でデフォルト（10/20/30）に戻ってしまい、
+  // 「バンドを1つも選んでいない」状態が共有できなくなる。
+  params.set('b', [...c.bands].sort((a, b) => a - b).join('-'));
+  params.set('c', c.activeCategories.join('-'));
   params.set('r', String(c.bufferRadius));
   if (c.overlayMode) params.set('x', '1');
   if (c.priceLayerVisible) params.set('p', '1');

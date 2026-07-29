@@ -5,6 +5,7 @@ import { SidePanel } from './components/SidePanel';
 import { Toasts } from './components/Toasts';
 import { hydrateStore } from './hydrate';
 import { useDataEffects } from './store/effects';
+import { useIsMobile } from './components/useMediaQuery';
 import { useAppStore } from './store/useAppStore';
 
 /**
@@ -20,15 +21,19 @@ export default function App() {
 
   useDataEffects();
 
+  const isMobile = useIsMobile();
+
   return (
     <div className="flex h-full flex-col md:flex-row">
-      <aside className="hidden w-[360px] shrink-0 border-r border-slate-200 bg-white md:block">
-        <SidePanel />
-      </aside>
+      {!isMobile && (
+        <aside className="w-[360px] shrink-0 border-r border-slate-200 bg-white">
+          <SidePanel />
+        </aside>
+      )}
 
       <main className="relative min-h-0 flex-1">
         <MapView />
-        {hydrated && <BottomSheet />}
+        {isMobile && hydrated && <BottomSheet />}
       </main>
 
       <Toasts />
@@ -42,7 +47,7 @@ function BottomSheet() {
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-0 md:hidden">
+    <div className="pointer-events-none absolute inset-x-0 bottom-0">
       <div
         className={[
           'bottom-sheet pointer-events-auto flex flex-col rounded-t-2xl bg-white transition-[height] duration-200',
