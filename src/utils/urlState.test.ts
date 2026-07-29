@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CONDITIONS, decodeConditions, encodeConditions, type Conditions } from './urlState';
+import {
+  DEFAULT_CONDITIONS,
+  decodeConditions,
+  encodeConditions,
+  type Conditions,
+} from './urlState';
 
 const sample: Conditions = {
   origins: [

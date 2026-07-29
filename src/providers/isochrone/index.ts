@@ -57,10 +57,7 @@ export function clearIsochroneCache(): void {
   cache.clear();
 }
 
-async function resolve(
-  req: IsochroneRequest,
-  signal?: AbortSignal
-): Promise<IsochroneFetchResult> {
+async function resolve(req: IsochroneRequest, signal?: AbortSignal): Promise<IsochroneFetchResult> {
   const providers = listProviders();
   const primary = providers.find((p) => p.supports(req.mode));
 

@@ -79,7 +79,11 @@ export function ChipGroup({
   multiple?: boolean;
 }) {
   return (
-    <div role={multiple ? 'group' : 'radiogroup'} aria-label={ariaLabel} className="flex flex-wrap gap-1.5">
+    <div
+      role={multiple ? 'group' : 'radiogroup'}
+      aria-label={ariaLabel}
+      className="flex flex-wrap gap-1.5"
+    >
       {options.map((option) => {
         const active = selected.includes(option.value);
         return (
@@ -182,7 +186,9 @@ export function Hint({ children, tone = 'info' }: { children: ReactNode; tone?: 
     tone === 'warn'
       ? 'border-amber-300 bg-amber-50 text-amber-900'
       : 'border-slate-200 bg-slate-50 text-slate-600';
-  return <p className={`rounded-md border px-2.5 py-2 text-xs leading-relaxed ${styles}`}>{children}</p>;
+  return (
+    <p className={`rounded-md border px-2.5 py-2 text-xs leading-relaxed ${styles}`}>{children}</p>
+  );
 }
 
 export function Spinner({ label }: { label: string }) {

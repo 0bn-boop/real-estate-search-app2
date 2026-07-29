@@ -1,32 +1,170 @@
-# React + TypeScript + Vite
+# AreaScope
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+条件を「面（ポリゴン）」として地図に重ね、**ベン図の積集合のように理想の居住エリアを見つける**ツールです。
 
-Currently, two official plugins are available:
+- 通勤等時線（Isochrone）＝ 到達可能性の面
+- POIバッファ（スーパー・病院・学校…）＝ 生活利便性の面
+- 地価公示ポイント ＝ 予算の面
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+これらの積集合が「あなたが住むべきエリア」としてオレンジで強調され、それ以外は減光されます。
 
-## React Compiler
+---
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## クイックスタート
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+cp .env.example .env        # キーは未設定でも起動します（後述）
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+APIキーが1つも無い状態でも UI の確認はできます。**外部APIを一切呼ばずに一通り触りたい場合**は、
+サンプルデータモードで起動してください。
+
+```bash
+VITE_USE_FIXTURES=1 npm run dev
+```
+
+このモードでは等時線と地価が `fixtures/` のサンプルに差し替わります（POI の Overpass API は
+キー不要のため常に実データです）。
+
+### コマンド
+
+| コマンド            | 内容                     |
+| ------------------- | ------------------------ |
+| `npm run dev`       | 開発サーバ               |
+| `npm run build`     | 型チェック＋本番ビルド   |
+| `npm run test`      | ユニットテスト（Vitest） |
+| `npm run lint`      | ESLint                   |
+| `npm run format`    | Prettier                 |
+| `npm run typecheck` | `tsc -b` のみ            |
+
+`/api/*` の Serverless Functions を含めてローカルで動かす場合は `vercel dev` を使ってください
+（`npm run dev` は静的フロントのみを配信するため、キーを要するAPIは 404 になり、
+アプリは後述のフォールバック動作になります）。
+
+---
+
+## APIキーの取得と設定
+
+`.env`（ローカル）または Vercel のプロジェクト環境変数に設定します。
+**いずれもクライアントには露出しません**。キーを使う通信はすべて `api/` の
+Serverless Function を経由します（要件 NFR-4）。
+
+| 変数                                        | 用途                           | 取得先                                                                             | 未設定時の動作                       |
+| ------------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------------- | ------------------------------------ |
+| `TRAVELTIME_APP_ID`<br>`TRAVELTIME_API_KEY` | 公共交通＋徒歩の等時線         | [TravelTime](https://docs.traveltime.com/api/overview/introduction)                | 徒歩等時線へ自動縮退                 |
+| `ORS_API_KEY`                               | 徒歩の等時線（フォールバック） | [openrouteservice](https://openrouteservice.org/dev/#/signup)（無料・クレカ不要）  | 等時線レイヤーが無効（他機能は動作） |
+| `REINFOLIB_API_KEY`                         | 地価公示ポイント               | [不動産情報ライブラリ](https://www.reinfolib.mlit.go.jp/help/apiManual/)（申請制） | サンプルデータを表示（UIに明示）     |
+
+キー不要で使っているもの: 国土地理院 淡色地図タイル / 国土地理院 住所検索API / Overpass API。
+
+---
+
+## ⚠️ 等時線APIについての重要な注意（実装時点の確認結果）
+
+要件定義書の指示に従い、実装時点で TravelTime API の提供条件を確認しました。
+
+- **公共交通の等時線に対応しているのは TravelTime のみ**という前提は変わっていません。
+  Mapbox Isochrone / openrouteservice はいずれも公共交通に非対応です。
+- TravelTime の `/v4/time-map` は全世界を対象としており、日本も対象に含まれます。
+  高速版の `/v4/time-map/fast` は対応国が限定されるため、本実装では**通常版の
+  `/v4/time-map` を使用**しています。
+- 無料利用枠は「非商用に限り月 10,000 リクエスト・毎分 30 リクエストまで」と案内されています。
+  ただし**この条件は変動しうるため、利用前に必ず自身のアカウントのダッシュボードで確認してください**。
+  無料枠を超えた場合の課金リスクを避けたい場合は、`TRAVELTIME_*` を設定せずに
+  徒歩モードのみで運用できます。
+
+### フォールバック構成
+
+TravelTime が使えない場合でも MVP は成立します。次の順で自動的に縮退します。
+
+```
+「公共交通＋徒歩」を要求
+  └─ TravelTime へ問い合わせ
+       ├─ 成功                        → 公共交通の等時線を表示
+       └─ 未設定 / 402 / 429 / 5xx    → openrouteservice の徒歩等時線へ縮退
+                                         ＋「徒歩の等時線を表示しています」とUIに明示
+```
+
+縮退が起きた場合、サイドパネルとトーストの両方で「公共交通の到達圏ではない」ことを
+明示します（黙って別物を表示しません）。
+
+`ORS_API_KEY` も無い場合は等時線レイヤーのみが無効になり、POI バッファ・地価レイヤー・
+積集合抽出（POI 同士の重なり）は引き続き利用できます。
+
+---
+
+## Vercel へのデプロイ
+
+1. リポジトリを Vercel にインポートする（フレームワークは Vite が自動検出されます）
+2. Settings → Environment Variables に上記のキーを登録する
+3. デプロイ
+
+`vercel.json` で SPA のリライトと `api/` の除外を設定済みです。
+Serverless Functions は `api/isochrone.ts` と `api/price-points.ts` の2本です。
+
+---
+
+## 設計メモ
+
+### ディレクトリ構成
+
+```
+src/
+  components/   UIコンポーネント（サイドパネル・各条件パネル・トースト）
+  map/          MapLibre 関連（スタイル・レイヤー定義・アイコン生成）
+  providers/    IsochroneProvider / PoiProvider / PricePointProvider の各アダプタ
+  workers/      積集合計算の Web Worker
+  store/        Zustand ストアと、外部I/Oを駆動する effects
+  utils/        Overpass QL生成・URLエンコード・キャッシュ・空間演算
+  config.ts     初期座標・エンドポイント・色定義（調整はここに集約）
+api/            Vercel Serverless Functions（APIキープロキシ）
+fixtures/       開発用サンプル GeoJSON
+```
+
+### プロバイダ抽象
+
+等時線・POI・地価はいずれもインターフェース越しに扱い、アダプタを差し替えられます。
+上流のリクエスト組み立てとレスポンス解釈はクライアント側アダプタに置き、
+Serverless Function は「認証情報を差し込んで転送するだけ」に留めています。
+転送先は allowlist に固定してあり、任意URLへの中継はできません。
+
+### キャッシュとレート制御
+
+- 等時線: 起点座標＋モード＋時間の組をキーにキャッシュ（同一条件では再リクエストしない）
+- POI: bbox を約1.1kmの格子に丸めてキャッシュ。少しパンした程度では再取得しない
+- Overpass は同時1リクエストに制限し、失敗時は指数バックオフでミラーへフェイルオーバー
+- 条件変更からAPI呼び出しまで 500ms のデバウンス
+
+### 積集合の計算
+
+`等時線の最外バンド × 各POIカテゴリのバッファ`（起点が2つならその両方）を Turf.js の
+`intersect()` で畳み込みます。頂点数が多い場合のみ `simplify()` を挟み、計算は Web Worker で
+実行します（Worker が使えない環境ではメインスレッドにフォールバック）。
+非交差の場合は `null` を返し、UI 上で「条件を満たすエリアがありません」と明示します。
+
+---
+
+## 既知の制約
+
+- **家賃相場レイヤーは未実装**です。信頼できる無料APIが存在しないため、要件どおり
+  MVP のスコープ外としています。代替として地価公示ポイントを表示します。
+- 地価は**ポイントの色分けのみ**で、エリア補間は行いません（要件 FR-5.3 の方針）。
+- 不動産情報ライブラリ API のレスポンスのプロパティ名は変更されうるため、
+  価格・住所・年のフィールドは候補名から探す寛容なパースにしています。
+  キー取得後に実データで確認し、必要なら `src/providers/price/reinfolib.ts` を調整してください。
+- 起点は最大2つです（要件 FR-2.1）。3つ以上は将来拡張として設計上のみ考慮しています。
+- 等時線は経路探索サービスの推定値であり、実際の所要時間とは異なる場合があります。
+- POI は現在の地図表示範囲に対して取得します。ズーム 12 未満では取得せず案内を表示します。
+
+---
+
+## ライセンス・出典
+
+- 地図タイル: [国土地理院](https://maps.gsi.go.jp/development/ichiran.html)
+- POI: © OpenStreetMap contributors（ODbL）
+- 地価: 国土交通省 不動産情報ライブラリ
+- 住所検索: 国土地理院 住所検索API
+
+出典表記はアプリのフッターと地図上に常時表示しています。

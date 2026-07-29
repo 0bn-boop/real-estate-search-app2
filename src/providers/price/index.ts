@@ -38,7 +38,11 @@ export function clearPriceCache(): void {
 
 async function resolve(bbox: BBox, signal?: AbortSignal): Promise<PriceFetchResult> {
   if (useFixtures) {
-    return { points: await fixturePriceProvider.fetchPricePoints(bbox, signal), providerId: 'fixture', isSample: true };
+    return {
+      points: await fixturePriceProvider.fetchPricePoints(bbox, signal),
+      providerId: 'fixture',
+      isSample: true,
+    };
   }
 
   try {

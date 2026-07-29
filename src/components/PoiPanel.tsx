@@ -94,4 +94,5 @@ function ShapeSwatch({ color, category }: { color: string; category: PoiCategory
   );
 }
 
-const PLUS_POINTS = '7.5,2 12.5,2 12.5,7.5 18,7.5 18,12.5 12.5,12.5 12.5,18 7.5,18 7.5,12.5 2,12.5 2,7.5 7.5,7.5';
+const PLUS_POINTS =
+  '7.5,2 12.5,2 12.5,7.5 18,7.5 18,12.5 12.5,12.5 12.5,18 7.5,18 7.5,12.5 2,12.5 2,7.5 7.5,7.5';

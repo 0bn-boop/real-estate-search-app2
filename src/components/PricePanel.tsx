@@ -36,9 +36,7 @@ export function PricePanel() {
             max={PRICE_SLIDER.max}
             step={PRICE_SLIDER.step}
             onChange={setThreshold}
-            valueLabel={
-              threshold >= PRICE_SLIDER.max ? '上限なし' : `${threshold} 万円/㎡ 以下`
-            }
+            valueLabel={threshold >= PRICE_SLIDER.max ? '上限なし' : `${threshold} 万円/㎡ 以下`}
           />
 
           <ul className="flex flex-wrap gap-x-3 gap-y-1" aria-label="地価の凡例">
@@ -77,7 +75,8 @@ export function PricePanel() {
           )}
 
           <Hint>
-            MVP ではポイントの色分けのみで、エリア補間は行いません。周辺の相場感の目安としてご利用ください。
+            MVP
+            ではポイントの色分けのみで、エリア補間は行いません。周辺の相場感の目安としてご利用ください。
           </Hint>
         </div>
       )}

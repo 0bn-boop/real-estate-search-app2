@@ -17,12 +17,7 @@ export interface Origin {
 }
 
 export type PoiCategoryId =
-  | 'supermarket'
-  | 'hospital'
-  | 'clinic'
-  | 'school'
-  | 'kindergarten'
-  | 'pharmacy';
+  'supermarket' | 'hospital' | 'clinic' | 'school' | 'kindergarten' | 'pharmacy';
 
 export interface OverpassTag {
   key: string;
@@ -89,11 +84,7 @@ export interface BBox {
 }
 
 export interface PoiProvider {
-  fetchPois(
-    bbox: BBox,
-    categories: readonly PoiCategoryId[],
-    signal?: AbortSignal
-  ): Promise<Poi[]>;
+  fetchPois(bbox: BBox, categories: readonly PoiCategoryId[], signal?: AbortSignal): Promise<Poi[]>;
 }
 
 /** FR-5.1: 地価公示ポイント */

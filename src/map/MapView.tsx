@@ -102,7 +102,10 @@ export function MapView() {
     map.on('click', (event: MapMouseEvent) => {
       const store = useAppStore.getState();
       if (!canAddOrigin(store)) {
-        store.pushToast('info', `起点は最大${MAX_ORIGINS}つです。追加するには既存の起点を削除してください`);
+        store.pushToast(
+          'info',
+          `起点は最大${MAX_ORIGINS}つです。追加するには既存の起点を削除してください`
+        );
         return;
       }
       const { lng, lat } = event.lngLat;
@@ -154,7 +157,11 @@ export function MapView() {
         setLayerVisible(map, LAYERS.priceCircles, state.priceLayerVisible);
       }
       if (state.intersection !== prev.intersection) {
-        updateIntersection(map, state.intersection?.polygon ?? null, state.intersection?.mask ?? null);
+        updateIntersection(
+          map,
+          state.intersection?.polygon ?? null,
+          state.intersection?.mask ?? null
+        );
       }
       if (state.origins !== prev.origins) syncMarkers(map, markersRef.current);
       if (state.view !== prev.view) applyView(map, state.view);
@@ -285,7 +292,10 @@ function bindPopups(map: MapLibreMap): void {
     if (!feature) return;
     event.originalEvent.stopPropagation();
     const name = String(feature.properties?.['name'] ?? '(名称なし)');
-    popup.setLngLat(event.lngLat).setHTML(`<strong>${escapeHtml(name)}</strong>`).addTo(map);
+    popup
+      .setLngLat(event.lngLat)
+      .setHTML(`<strong>${escapeHtml(name)}</strong>`)
+      .addTo(map);
   });
 
   map.on('click', LAYERS.priceCircles, (event) => {

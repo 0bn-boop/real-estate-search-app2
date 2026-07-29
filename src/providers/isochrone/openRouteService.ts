@@ -64,7 +64,9 @@ function mapFeaturesToBands(geojson: OrsGeoJson, minutes: number[]): IsochroneBa
 
   features.forEach((feature, index) => {
     const seconds = feature.properties?.value;
-    const resolved = Number.isFinite(seconds) ? Math.round((seconds as number) / 60) : minutes[index];
+    const resolved = Number.isFinite(seconds)
+      ? Math.round((seconds as number) / 60)
+      : minutes[index];
     if (resolved === undefined || !Number.isFinite(resolved)) return;
     if (!feature.geometry) return;
 

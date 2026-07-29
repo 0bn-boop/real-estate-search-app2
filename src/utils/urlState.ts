@@ -109,7 +109,11 @@ export function decodeConditions(query: string): Conditions {
   result.priceLayerVisible = params.get('p') === '1';
 
   const threshold = Number(params.get('pt'));
-  if (Number.isFinite(threshold) && threshold >= PRICE_SLIDER.min && threshold <= PRICE_SLIDER.max) {
+  if (
+    Number.isFinite(threshold) &&
+    threshold >= PRICE_SLIDER.min &&
+    threshold <= PRICE_SLIDER.max
+  ) {
     result.priceThreshold = threshold;
   }
 
